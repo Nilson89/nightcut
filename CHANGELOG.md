@@ -5,9 +5,15 @@ All notable changes to nightcut. Versions follow [semantic versioning](https://s
 ## [Unreleased]
 
 ### Added
-- **AMD Radeon on Windows.** `render.codec: auto` now picks AMD AMF (`h264_amf`) when the Radeon
-  driver is installed (NVIDIA and macOS stay as before), with constant QP so `render.cq` applies.
-  The README describes how to run Whisper on the Radeon with AMD's PyTorch for Windows (ROCm).
+- **AMD Radeon on Windows** (thanks to @DoctorWand, #2). `render.codec: auto` now picks AMD AMF
+  (`h264_amf`) when the Radeon driver is installed and a short test encode works (NVIDIA and macOS
+  stay as before), with constant QP so `render.cq` applies.
+- **Whisper on the Radeon by itself.** On a PC with a Radeon RX 7000/9000 and no NVIDIA card,
+  `install.bat` and `update.bat` install AMD's PyTorch for Windows (ROCm 7.2.1, Python 3.12) and
+  put a `nightcut.cmd` into the folder: start nightcut with `nightcut ...` instead of
+  `uv run nightcut ...`. PyTorch now comes from the dependency group `cuda` (default) or `rocm`.
+  If AMD's PyTorch cannot calculate on the Radeon, Whisper stays on the CPU; a Radeon with the CUDA
+  build gets a hint how to switch.
 - **Shorts captions on a track of their own.** `shorts/short_01.xml` now has the picture without
   captions on V1 and the captions as a transparent video on V2, so they can be switched off, moved
   or replaced in Resolve/Premiere. `short_01.mp4` keeps them in the picture and is ready to upload

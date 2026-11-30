@@ -166,6 +166,9 @@ uv sync --python 3.12 --no-default-groups --group rocm || exit /b 1
 rem Ein normales "uv run" wuerde wieder CUDA-PyTorch holen. nightcut.cmd startet mit ROCm.
 > "%~1\nightcut.cmd" echo @echo off
 >> "%~1\nightcut.cmd" echo rem Angelegt von install.bat/update.bat fuer AMD Radeon: startet nightcut mit AMDs PyTorch ^(ROCm^).
+rem AMDs Paket enthaelt nur das Ziel "custom". So fragt es nicht erst offload-arch, das an einem
+rem Leerzeichen im Pfad scheitert, etwa im Benutzernamen, und eine verwirrende Meldung ausgibt.
+>> "%~1\nightcut.cmd" echo set "ROCM_SDK_TARGET_FAMILY=custom"
 >> "%~1\nightcut.cmd" echo uv run --project "%%~dp0." --no-default-groups --group rocm nightcut %%*
 exit /b 0
 
