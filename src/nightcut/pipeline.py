@@ -464,15 +464,23 @@ class Run:
             del asr
             gc.collect()
             free_vram()
+            separate_captions = cfg["shorts"].get("separate_captions", True)
             result = []
             for n, (c, w) in enumerate(zip(picked, words), 1):
                 ass = out / f"short_{n:02d}.ass"
                 shorts.write_ass(w, ass, cfg["shorts"], shorts.caption_y(cfg))
-                path = shorts.render(info, c, n, streams, ass, cfg, out, gpu=gpu, tracks=single)
+                path = shorts.render(info, c, n, streams, ass, cfg, out, gpu=gpu, tracks=single,
+                                     clean=separate_captions)
                 made = {"file": str(path), "title": c.get("title", ""), "source_start": c["start"]}
-                if single:
+                captions = None
+                if separate_captions:
+                    dur = min(c["end"] - c["start"], cfg["shorts"]["max_s"])
+                    captions = shorts.caption_overlay(ass, path, cfg["shorts"], cfg, dur)
+                    made["clean"] = str(shorts.clean_path(path))
+                    made["captions"] = str(captions)
+                if single or captions:
                     made["timeline"] = str(shorts.write_timeline(path, n, c.get("title", ""), single, cfg,
-                                                                 f"{self.source.stem} Short {n:02d}"))
+                                                                 f"{self.source.stem} Short {n:02d}", captions))
                 result.append(made)
             return result
 

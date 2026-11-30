@@ -3,6 +3,9 @@
 A Short is ready to upload: its first audio track is the finished mix. Behind it the file
 carries the single tracks of the recording, and a small timeline next to it puts them on
 separate tracks, so the sound can still be balanced in the editor, like in the main timeline.
+With `shorts.separate_captions` the timeline also gets the picture without captions and the
+captions on a video track of their own (a transparent video above it), so they can be switched
+off or replaced there.
 """
 
 from __future__ import annotations
@@ -51,14 +54,30 @@ def _audio_outputs(tracks: list[TimelineTrack]) -> list[str]:
     return args
 
 
-def write_timeline(short: Path, n: int, title: str, tracks: list[TimelineTrack], cfg: dict, name: str) -> Path:
+def clean_path(short: Path) -> Path:
+    """The Short without captions in the picture, for the timeline (`short_01_clean.mp4`)."""
+    return short.with_name(f"{short.stem}_clean.mp4")
+
+
+def captions_path(short: Path) -> Path:
+    """The captions alone as a transparent video, for the timeline (`short_01_captions.mov`)."""
+    return short.with_name(f"{short.stem}_captions.mov")
+
+
+def write_timeline(short: Path, n: int, title: str, tracks: list[TimelineTrack], cfg: dict, name: str,
+                   captions: Path | None = None) -> Path:
     """Timeline for one Short (`short_01.xml` next to `short_01.mp4`): the single tracks on separate
-    audio tracks, the finished mix on the first one but switched off, so nothing sounds twice."""
-    info = probe(short)
+    audio tracks, the finished mix on the first one but switched off, so nothing sounds twice.
+    With captions: the picture without captions on V1 and the captions above it on V2."""
+    picture = clean_path(short) if captions else short
+    info = probe(picture)
     labels = ["MIX"] + [t.label for t in tracks]
-    audio = [TimelineTrack(s, label, muted=pos == 0) for pos, (s, label) in enumerate(zip(info.audio, labels))]
+    # without single tracks the mix is the only sound: then it stays on
+    audio = [TimelineTrack(s, label, muted=pos == 0 and bool(tracks))
+             for pos, (s, label) in enumerate(zip(info.audio, labels))]
     clip = {"n": n, "title": title or "Short", "start": 0.0, "end": info.duration, "trim_in": 0.0,
-            "gameplay_file": str(short), "facecam_file": None}
+            "gameplay_file": str(picture), "facecam_file": None,
+            "overlay_file": str(captions) if captions else None}
     return export_xmeml.write([clip], audio, cfg, short.with_suffix(".xml"), name)
 
 
@@ -202,9 +221,34 @@ def _png_caption_video(ass: Path, scfg: dict, duration: float) -> Path:
     return mov
 
 
+def caption_overlay(ass: Path, short: Path, scfg: dict, cfg: dict, duration: float) -> Path:
+    """The captions of a Short alone, full frame (1080x1920) on a transparent background, in the
+    same place as in the picture. QuickTime Animation keeps the transparency; Resolve and Premiere
+    read it, and the empty parts take almost no space."""
+    out = captions_path(short)
+    common = ["-c:v", "qtrle", "-pix_fmt", "argb", "-r", "30", "-an", str(out)]
+    if _caption_backend(scfg) == "png_video":
+        band = ass.with_suffix(".captions.mov")
+        if not band.exists():
+            band = _png_caption_video(ass, scfg, duration)
+        top = max(0, caption_y(cfg) - 130)
+        run(["ffmpeg", "-hide_banner", "-v", "error", "-y", "-i", str(band),
+             "-vf", f"format=argb,pad={W}:{H}:0:{top}:color=0x00000000", "-t", f"{duration:.3f}", *common])
+    else:
+        sub = f"subtitles=filename='{_filter_path(ass)}':alpha=1"
+        if scfg.get("fonts_dir"):
+            sub += f":fontsdir='{_filter_path(Path(scfg['fonts_dir']))}'"
+        run(["ffmpeg", "-hide_banner", "-v", "error", "-y", "-f", "lavfi",
+             "-i", f"color=c=black@0.0:s={W}x{H}:r=30:d={duration:.3f},format=rgba",
+             "-vf", sub, *common])
+    return out
+
+
 def render(info: MediaInfo, clip: dict, n: int, streams: dict[str, AudioStream], ass: Path, cfg: dict,
-           out_dir: Path, gpu: int | None = None, tracks: list[TimelineTrack] | None = None) -> Path:
-    """streams: what goes into the finished mix. tracks: single tracks kept behind it (see separate_tracks)."""
+           out_dir: Path, gpu: int | None = None, tracks: list[TimelineTrack] | None = None,
+           clean: bool = False) -> Path:
+    """streams: what goes into the finished mix. tracks: single tracks kept behind it (see separate_tracks).
+    clean: also write the same Short without captions (clean_path), in the same ffmpeg run."""
     scfg = cfg["shorts"]
     out = out_dir / f"short_{n:02d}.mp4"
     start = clip["start"]
@@ -221,6 +265,9 @@ def render(info: MediaInfo, clip: dict, n: int, streams: dict[str, AudioStream],
     else:
         graph = f"[0:v]{crop_filter(lay['gameplay'], info.width, info.height)},crop=ih*9/16:ih,scale={W}:{H},setsar=1[stack];"
         src = "[stack]"
+    if clean:
+        graph += "[stack]split[stack1][clean];"
+        src = "[stack1]"
     caption_video = None
     caption_backend = _caption_backend(scfg)
     if caption_backend == "png_video":
@@ -232,15 +279,20 @@ def render(info: MediaInfo, clip: dict, n: int, streams: dict[str, AudioStream],
             sub += f":fontsdir='{_filter_path(Path(scfg['fonts_dir']))}'"
         graph += f"{src}{sub}[v];"
     audio_in = "".join(f"[0:{s.index}]" for s in streams.values())
-    graph += f"{audio_in}amix=inputs={len(streams)}:normalize=0:dropout_transition=0[a]"
+    graph += f"{audio_in}amix=inputs={len(streams)}:normalize=0:dropout_transition=0"
+    graph += "[a0];[a0]asplit[a][a1]" if clean else "[a]"
 
     inputs = ["-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", str(info.path)]
     if caption_video:
         inputs += ["-i", str(caption_video)]
-    run(["ffmpeg", "-hide_banner", "-v", "error", "-y", *inputs,
-         "-filter_complex", graph, "-map", "[v]", *_audio_outputs(tracks or []),
-         *encoder_options(cfg["render"]["codec"], 20, gpu, cfg["render"].get("video_bitrate")),
-         "-pix_fmt", "yuv420p", "-r", "30", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)])
+    encode = [*encoder_options(cfg["render"]["codec"], 20, gpu, cfg["render"].get("video_bitrate")),
+              "-pix_fmt", "yuv420p", "-r", "30", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]
+    outputs = ["-map", "[v]", *_audio_outputs(tracks or []), *encode, str(out)]
+    if clean:
+        audio = _audio_outputs(tracks or [])
+        audio[1] = "[a1]"  # the second copy of the finished mix
+        outputs += ["-map", "[clean]", *audio, *encode, str(clean_path(out))]
+    run(["ffmpeg", "-hide_banner", "-v", "error", "-y", *inputs, "-filter_complex", graph, *outputs])
     return out
 
 

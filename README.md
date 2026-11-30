@@ -21,7 +21,7 @@ uploaded anywhere; all models run on your own GPU.
 | Edit | Local LLM picks and orders clips to your target length | `edit.json`, title ideas |
 | Media | Clips are cut into clean MP4s (gameplay with all audio tracks, facecam separately) | `media/` |
 | Timeline | Final Cut Pro 7 XML, imports into Resolve and Premiere | `<name>_nightcut.xml` |
-| Shorts | Vertical 1080x1920 clips with word-by-word captions. Ready to upload, and the single audio tracks stay in the file for a new balance in your editor (`short_01.xml`) | `shorts/` |
+| Shorts | Vertical 1080x1920 clips with word-by-word captions. Ready to upload; for your editor, `short_01.xml` has the single audio tracks and the captions on a track of their own | `shorts/` |
 | Metadata | Title ideas, description, chapters, tags (AI drafts: check that what they promise really happens) | `youtube.txt` |
 | Report | Clip list, title ideas, time and VRAM per step | `report.md` |
 
@@ -334,9 +334,15 @@ carries a marker with the reason it was chosen.
 **Shorts:** `shorts/short_01.mp4` is ready to upload: players and upload sites take its first audio
 track, the finished mix. Behind it the file carries the single tracks of the recording (mic, game,
 voice chat, ...). To balance them again, import `shorts/short_01.xml` the same way: a vertical
-timeline with every track on its own audio track and the finished mix switched off. The captions
-are part of the picture. `shorts.separate_audio: false` gives Shorts with one audio track and no
-timeline. Recordings with one audio track always give such Shorts.
+timeline with every track on its own audio track and the finished mix switched off.
+
+In `short_01.mp4` the captions are part of the picture. In `short_01.xml` they are on a video
+track of their own (V2) above the picture without captions (V1), so you can switch them off,
+move them or replace them with your own. For this the folder holds two more files per Short:
+`short_01_clean.mp4` (the Short without captions) and `short_01_captions.mov` (only the captions,
+transparent). `shorts.separate_captions: false` leaves both out.
+`shorts.separate_audio: false` gives Shorts with one audio track; recordings with one audio track
+always give such Shorts.
 
 ## Using it with Hermes Agent
 

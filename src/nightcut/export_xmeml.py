@@ -166,6 +166,8 @@ def write(clips: list[dict], audio: list[TimelineTrack], cfg: dict, out_path: Pa
     _video_sc(_sub(video, "format"), fps, seq_w, seq_h)
     v1 = _sub(video, "track")
     v2 = _sub(video, "track") if clips[0].get("facecam_file") else None
+    # a transparent video above the picture (the captions of a Short), on a track of its own
+    v_over = _sub(video, "track") if clips[0].get("overlay_file") else None
 
     audio_el = _sub(media, "audio")
     asc = _sub(_sub(audio_el, "format"), "samplecharacteristics")
@@ -197,6 +199,10 @@ def write(clips: list[dict], audio: list[TimelineTrack], cfg: dict, out_path: Pa
                            c["facecam_file"], files, [], "video", 1)
             if pip.get("enabled", True):
                 _pip_filter(ci, pip, seq_w, seq_h, cam.width, cam.height)
+        if v_over is not None:
+            ci = _clipitem(v_over, f"v{3 if v2 is not None else 2}-{c['n']}", f"{name} (captions)", fps, t,
+                           t + length, 0, c["overlay_file"], files, [], "video", 1)
+            _sub(ci, "alphatype", "straight")
         for idx, (track, at) in enumerate(zip(a_tracks, audio), 1):
             _clipitem(track, f"a{idx}-{c['n']}", f"{name} {at.label}", fps, t, t + length,
                       src_in, c["gameplay_file"], files, audio, "audio", idx, enabled=not at.muted)

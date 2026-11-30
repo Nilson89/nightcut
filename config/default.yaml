@@ -163,6 +163,10 @@ shorts:
   # and short_01.xml next to it puts them on separate tracks in your editor. Players and upload sites
   # only take the first track, the finished mix. false: one audio track only, no timeline.
   separate_audio: true
+  # true: short_01.xml also gets the picture without captions (short_01_clean.mp4) and the captions
+  # on a video track of their own (short_01_captions.mov, transparent), to switch them off or replace
+  # them in your editor. short_01.mp4 keeps them in the picture. false: no extra files.
+  separate_captions: true
   font: Bebas Neue          # must be installed, or put the .ttf into fonts_dir
   fonts_dir: null
   font_size: 120
