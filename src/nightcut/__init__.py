@@ -1,3 +1,3 @@
 """nightcut: overnight local-AI gameplay editing pipeline."""
 
-__version__ = "0.3.2"
+__version__ = "0.3.3"

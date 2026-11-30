@@ -282,6 +282,10 @@ itself. With `render.codec: auto`, nightcut renders with AMD AMF (`h264_amf`) as
 Radeon driver is installed and a short test encode works (quality via constant QP, `render.cq`
 applies).
 
+> **Not yet tested on a Radeon:** AMD's PyTorch itself ran on an RX 9070 GRE, but the automatic
+> setup through `install.bat` / `update.bat` is new in 0.3.3 and has only been tested on a PC
+> without a Radeon so far. If something goes wrong, please open an issue.
+
 **Whisper on the Radeon (ROCm).** On a PC with a Radeon RX 7000 or RX 9000 (or Radeon AI PRO
 R9700 / PRO W7000) and no NVIDIA card, `install.bat` and `update.bat` install AMD's PyTorch for
 Windows (ROCm 7.2.1) instead of the CUDA build, with Python 3.12 (AMD builds it for 3.12 only).

@@ -223,7 +223,7 @@ Die wichtigsten Punkte:
 output/<aufnahme>/
 ├── <aufnahme>_nightcut.xml   ← Timeline zum Importieren
 ├── media/                    ← geschnittene Clips (Gameplay + Facecam)
-├── shorts/                   ← Hochkant-Shorts mit Untertiteln (short_01.mp4 + short_01.xml zum Nachbearbeiten)
+├── shorts/                   ← Hochkant-Shorts mit Untertiteln (short_01.mp4 zum Hochladen, short_01.xml mit Tonspuren und Untertitel-Spur)
 ├── youtube.txt               ← Titelideen, Beschreibung, Kapitel, Tags (KI-Entwürfe, bitte prüfen)
 ├── summary.json              ← Kurzfassung für die Morgen-Nachricht
 ├── report.md                 ← Übersicht: Clips, Titelideen, Laufzeit, VRAM, Kosten
@@ -335,6 +335,10 @@ Getestet mit einer Radeon RX 9070 GRE (12 GB, RDNA4) unter Windows 11. Ollama nu
 von selbst. Mit `render.codec: auto` rendert nightcut über AMD AMF (`h264_amf`), sobald der
 Radeon-Treiber installiert ist und ein kurzer Test-Encode klappt (Qualität über konstantes QP,
 `render.cq` gilt).
+
+> **Noch nicht auf einer Radeon getestet:** AMDs PyTorch selbst lief auf einer RX 9070 GRE, die
+> automatische Einrichtung über `install.bat` / `update.bat` ist aber neu in 0.3.3 und bisher nur
+> auf einem PC ohne Radeon getestet. Wenn etwas schiefgeht, bitte ein Issue aufmachen.
 
 **Whisper auf der Radeon (ROCm).** Steckt eine Radeon RX 7000 oder RX 9000 (oder Radeon AI PRO
 R9700 / PRO W7000) im PC und keine NVIDIA-Karte, installieren `install.bat` und `update.bat`

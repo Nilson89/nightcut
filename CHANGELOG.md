@@ -4,6 +4,8 @@ All notable changes to nightcut. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-11-30
+
 ### Added
 - **AMD Radeon on Windows** (thanks to @DoctorWand, #2). `render.codec: auto` now picks AMD AMF
   (`h264_amf`) when the Radeon driver is installed and a short test encode works (NVIDIA and macOS
@@ -13,7 +15,8 @@ All notable changes to nightcut. Versions follow [semantic versioning](https://s
   put a `nightcut.cmd` into the folder: start nightcut with `nightcut ...` instead of
   `uv run nightcut ...`. PyTorch now comes from the dependency group `cuda` (default) or `rocm`.
   If AMD's PyTorch cannot calculate on the Radeon, Whisper stays on the CPU; a Radeon with the CUDA
-  build gets a hint how to switch.
+  build gets a hint how to switch. **Not yet tested on a Radeon:** AMD's PyTorch itself ran on an
+  RX 9070 GRE, the automatic setup has only been tested on a PC without one so far.
 - **Shorts captions on a track of their own.** `shorts/short_01.xml` now has the picture without
   captions on V1 and the captions as a transparent video on V2, so they can be switched off, moved
   or replaced in Resolve/Premiere. `short_01.mp4` keeps them in the picture and is ready to upload
@@ -108,7 +111,8 @@ First release: highlight and Let's Play modes, kill feed scan, Shorts, YouTube m
 timelines for DaVinci Resolve and Premiere Pro, cost report and the one-click Windows installer
 `install.bat`.
 
-[Unreleased]: https://github.com/Nilson89/nightcut/compare/0.3.2...HEAD
+[Unreleased]: https://github.com/Nilson89/nightcut/compare/0.3.3...HEAD
+[0.3.3]: https://github.com/Nilson89/nightcut/compare/0.3.2...0.3.3
 [0.3.2]: https://github.com/Nilson89/nightcut/compare/0.3.1...0.3.2
 [0.3.1]: https://github.com/Nilson89/nightcut/compare/0.3.0...0.3.1
 [0.3.0]: https://github.com/Nilson89/nightcut/compare/0.2.0...0.3.0
