@@ -222,7 +222,7 @@ Die wichtigsten Punkte:
 output/<aufnahme>/
 ├── <aufnahme>_nightcut.xml   ← Timeline zum Importieren
 ├── media/                    ← geschnittene Clips (Gameplay + Facecam)
-├── shorts/                   ← Hochkant-Shorts mit Untertiteln (short_01.mp4 + short_01.xml zum Nachmischen)
+├── shorts/                   ← Hochkant-Shorts mit Untertiteln (short_01.mp4 + short_01.xml zum Nachbearbeiten)
 ├── youtube.txt               ← Titelideen, Beschreibung, Kapitel, Tags (KI-Entwürfe, bitte prüfen)
 ├── summary.json              ← Kurzfassung für die Morgen-Nachricht
 ├── report.md                 ← Übersicht: Clips, Titelideen, Laufzeit, VRAM, Kosten
@@ -241,9 +241,15 @@ warum er ausgewählt wurde.
 nehmen die erste Tonspur, und das ist der fertige Mix. Dahinter stecken in der Datei die einzelnen
 Spuren deiner Aufnahme (Mikro, Spiel, Voice-Chat, ...). Willst du den Ton anders abmischen,
 importierst du `shorts/short_01.xml` genauso wie die große Timeline: eine Hochkant-Timeline, in der
-jede Spur auf einer eigenen Tonspur liegt und der fertige Mix ausgeschaltet ist. Die Untertitel
-sind fest im Bild. Mit `shorts.separate_audio: false` in deiner Config bekommst du Shorts mit nur
-einer Tonspur und ohne Timeline. Hat deine Aufnahme nur eine Tonspur, ist das immer so.
+jede Spur auf einer eigenen Tonspur liegt und der fertige Mix ausgeschaltet ist.
+
+**Untertitel abschalten oder ersetzen:** In `short_01.mp4` sind die Untertitel fest im Bild. In
+`short_01.xml` liegen sie auf einer eigenen Videospur (V2) über dem Bild ohne Untertitel (V1).
+Du kannst sie dort ausschalten, verschieben oder durch eigene ersetzen. Dafür liegen pro Short zwei
+Dateien mehr im Ordner: `short_01_clean.mp4` (das Short ohne Untertitel) und
+`short_01_captions.mov` (nur die Untertitel, transparent). Mit `shorts.separate_captions: false`
+fallen beide weg. Mit `shorts.separate_audio: false` bekommst du Shorts mit nur einer Tonspur; hat
+deine Aufnahme nur eine Tonspur, ist das immer so.
 
 ## Let's-Play-Modus: Folgen statt Highlights
 
