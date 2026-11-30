@@ -27,7 +27,8 @@ richtet die Python-Umgebung ein und lädt die beiden KI-Modelle. Du brauchst etw
 Speicher. Wird dein Desktop mit OneDrive synchronisiert, landet nightcut in `C:\nightcut`, und
 auf dem Desktop liegt eine Verknüpfung.
 
-Den NVIDIA-Treiber installiert das Skript nicht, der muss schon aktuell sein.
+Den NVIDIA-Treiber installiert das Skript nicht, der muss schon aktuell sein. Mit einer AMD Radeon
+RX 7000/9000 installiert es stattdessen AMDs PyTorch, siehe [AMD-Radeon](#amd-radeon-windows).
 
 ## Installation auf Apple Silicon macOS
 
@@ -332,15 +333,33 @@ gelöschte Clips in `media/`), rechnet nightcut diesen Schritt und alles danach 
 
 Getestet mit einer Radeon RX 9070 GRE (12 GB, RDNA4) unter Windows 11. Ollama nutzt die Radeon
 von selbst. Mit `render.codec: auto` rendert nightcut über AMD AMF (`h264_amf`), sobald der
-Radeon-Treiber installiert ist (Qualität über konstantes QP, `render.cq` gilt). Die Warnung
-„keine NVIDIA-Grafikkarte“ im Installer einfach bestätigen.
+Radeon-Treiber installiert ist und ein kurzer Test-Encode klappt (Qualität über konstantes QP,
+`render.cq` gilt).
 
-Whisper (Transkript, Shorts-Untertitel) läuft erst mal auf der CPU, weil die Python-Umgebung
-PyTorch für CUDA installiert. Für die Radeon AMDs PyTorch für Windows (ROCm, derzeit Preview, nur
-Python 3.12) nach `uv sync` in die Umgebung installieren, die Befehle stehen im
-[englischen README](README.md#amd-radeon-windows). Danach nightcut mit `uv run --no-sync nightcut ...`
-starten; `update.bat` oder ein normales `uv run` holen wieder CUDA-PyTorch, dann den Schritt
-wiederholen.
+**Whisper auf der Radeon (ROCm).** Steckt eine Radeon RX 7000 oder RX 9000 (oder Radeon AI PRO
+R9700 / PRO W7000) im PC und keine NVIDIA-Karte, installieren `install.bat` und `update.bat`
+AMDs PyTorch für Windows (ROCm 7.2.1) statt der CUDA-Version, mit Python 3.12 (AMD baut es nur
+dafür). Außerdem legen sie ein `nightcut.cmd` in den nightcut-Ordner. **Starte nightcut dann mit
+`nightcut ...` statt mit `uv run nightcut ...`**, zum Beispiel
+
+```
+nightcut run "D:/Aufnahmen/session.mkv" --profile bf6
+```
+
+Ein normales `uv run nightcut` installiert wieder die CUDA-Version (Whisper läuft dann auf der
+CPU, nightcut weist darauf hin); das nächste `nightcut ...` stellt es zurück. Von Hand, ohne die
+Skripte:
+
+```powershell
+uv sync --python 3.12 --no-default-groups --group rocm
+uv run --no-default-groups --group rocm nightcut run ...
+```
+
+Ältere Radeons (RX 6000 und älter, RX 7600) unterstützt AMDs PyTorch für Windows nicht: Sie
+bekommen wie bisher die CUDA-Version, Whisper läuft auf der CPU. Findet AMDs PyTorch eine Radeon,
+auf der es nicht rechnen kann, bleibt Whisper ebenfalls auf der CPU. Auf einer RX 9070 GRE
+brauchte das Transkript einer 1,2-h-Aufnahme 2,7 Minuten. VRAM und Energie stehen in `report.md`
+auf 0, weil sie aus `nvidia-smi` kommen.
 
 ## Zwei NVIDIA-Grafikkarten
 

@@ -50,7 +50,8 @@ Download [install.bat](https://github.com/Nilson89/nightcut/releases/latest/down
 (or open `install.bat` in the repository → *Download raw file*) and double-click it. It installs
 Git, ffmpeg, Ollama and uv via winget, clones nightcut to your desktop (or `C:\nightcut` with a
 desktop shortcut if your desktop is synced by OneDrive), runs `uv sync` and pulls both models.
-About 25 GB of free space needed; your NVIDIA driver must already be up to date.
+About 25 GB of free space needed; your NVIDIA driver must already be up to date. With an AMD
+Radeon RX 7000/9000 it installs AMD's PyTorch instead, see [AMD Radeon](#amd-radeon-windows).
 
 ## One-command install (Apple Silicon macOS)
 
@@ -278,29 +279,32 @@ a series with the same OBS scene.
 
 Tested on a Radeon RX 9070 GRE (12 GB, RDNA4) with Windows 11. Ollama uses the Radeon by
 itself. With `render.codec: auto`, nightcut renders with AMD AMF (`h264_amf`) as soon as the
-Radeon driver is installed (quality via constant QP, `render.cq` applies). The installer warns
-that no NVIDIA GPU was found; confirm and it continues.
+Radeon driver is installed and a short test encode works (quality via constant QP, `render.cq`
+applies).
 
-Whisper (transcript, Shorts subtitles) runs on the CPU by default, because the Python
-environment installs PyTorch for CUDA. To run it on the Radeon, install AMD's PyTorch for Windows
-(ROCm, currently preview, Python 3.12 only) into the environment after `uv sync`:
+**Whisper on the Radeon (ROCm).** On a PC with a Radeon RX 7000 or RX 9000 (or Radeon AI PRO
+R9700 / PRO W7000) and no NVIDIA card, `install.bat` and `update.bat` install AMD's PyTorch for
+Windows (ROCm 7.2.1) instead of the CUDA build, with Python 3.12 (AMD builds it for 3.12 only).
+They also put a `nightcut.cmd` into the nightcut folder. **Start nightcut with `nightcut ...`
+instead of `uv run nightcut ...`**, e.g.
 
-```powershell
-uv python pin 3.12
-uv sync
-$base = "https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1"
-uv pip install --python .venv\Scripts\python.exe "$base/rocm_sdk_core-7.2.1-py3-none-win_amd64.whl" `
-  "$base/rocm_sdk_devel-7.2.1-py3-none-win_amd64.whl" "$base/rocm_sdk_libraries_custom-7.2.1-py3-none-win_amd64.whl" `
-  "$base/rocm-7.2.1.tar.gz"
-uv pip install --python .venv\Scripts\python.exe --reinstall-package torch `
-  "$base/torch-2.9.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl"
-uv run --no-sync python -c "import torch; print(torch.cuda.get_device_name(0))"
+```
+nightcut run "D:/Recordings/session.mkv" --profile bf6
 ```
 
-Then start nightcut with `uv run --no-sync nightcut ...` (a plain `uv run` or `update.bat`
-puts CUDA PyTorch back; repeat the step after updating). On an RX 9070 GRE a 1.2 h recording
-took 2.7 min for the transcript. VRAM and energy in
-`report.md` stay at 0, they are read from `nvidia-smi`.
+A plain `uv run nightcut` installs the CUDA build again (Whisper then runs on the CPU and nightcut
+says so); the next `nightcut ...` switches back. By hand, without the scripts:
+
+```powershell
+uv sync --python 3.12 --no-default-groups --group rocm
+uv run --no-default-groups --group rocm nightcut run ...
+```
+
+Older Radeons (RX 6000 and before, RX 7600) are not supported by AMD's PyTorch for Windows: they
+get the CUDA build as before and Whisper runs on the CPU. If AMD's PyTorch finds a Radeon it
+cannot calculate on, Whisper stays on the CPU as well. On an RX 9070 GRE a 1.2 h recording took
+2.7 min for the transcript. VRAM and energy in `report.md` stay at 0, they are read from
+`nvidia-smi`.
 
 ## Two NVIDIA GPUs
 

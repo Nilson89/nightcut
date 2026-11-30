@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import re
+import sys
 
 import numpy as np
+from rich.console import Console
+
+console = Console()
 
 # Phrases Whisper tends to invent on noise (mostly from subtitle training data).
 HALLUCINATIONS = re.compile(
@@ -26,16 +30,47 @@ def load_asr(cfg: dict):
     import torch
     from transformers import pipeline
 
-    if torch.cuda.is_available():
-        device = int(cfg.get("device") or 0)  # GPU index (second card in 2-GPU mode)
+    index = int(cfg.get("device") or 0)  # GPU index (second card in 2-GPU mode)
+    if torch.cuda.is_available() and _gpu_usable(torch, index):
+        device = index
         dtype = torch.float16
     elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
         device = "mps"
         dtype = torch.float16
     else:
+        _hint_rocm(torch)
         device = -1
         dtype = torch.float32
     return pipeline("automatic-speech-recognition", model=cfg["model"], torch_dtype=dtype, device=device)
+
+
+def _is_rocm(torch) -> bool:
+    """AMD's PyTorch build: torch.cuda drives the Radeon through HIP."""
+    return bool(getattr(getattr(torch, "version", None), "hip", None))
+
+
+def _gpu_usable(torch, index: int) -> bool:
+    """AMD's PyTorch (ROCm) reports a Radeon even when it has no kernels for it (a card older than
+    RX 7000): the first real calculation fails. A tiny one up front keeps Whisper on the CPU then."""
+    if not _is_rocm(torch):
+        return True
+    try:
+        (torch.ones(8, device=f"cuda:{index}") * 2).sum().item()
+        return True
+    except Exception as exc:  # noqa: BLE001 - any HIP error means: not this card
+        console.print(f"[yellow]Whisper: the Radeon does not work with AMD's PyTorch ({exc}). "
+                      "Running on the CPU (slower).[/yellow]")
+        return False
+
+
+def _hint_rocm(torch) -> None:
+    """A Radeon in the PC, but the environment has CUDA PyTorch: say how to get Whisper onto it."""
+    from .media import amd_runtime_available
+
+    if sys.platform == "win32" and not _is_rocm(torch) and amd_runtime_available():
+        console.print("[yellow]Whisper runs on the CPU: this Python environment has no PyTorch for AMD "
+                      "Radeon (ROCm). With a Radeon RX 7000/9000 run update.bat once and start nightcut "
+                      "with `nightcut ...` instead of `uv run nightcut ...` (see README, AMD Radeon).[/yellow]")
 
 
 def free_vram() -> None:
