@@ -95,7 +95,9 @@ if "%NEW_COMMITS%"=="0" (
 rem --- 2. Python-Umgebung -----------------------------------------------
 echo.
 echo  [2/4] Python-Umgebung aktualisieren ...
-uv sync || goto :fail
+call :gpukind
+if "%TORCH%"=="rocm" echo  AMD Radeon gefunden: %GPUNAME% - PyTorch mit ROCm.
+call :syncenv "%DIR%" || goto :fail
 git checkout -- uv.lock >nul 2>&1
 
 rem --- 3. KI-Modelle ----------------------------------------------------
@@ -142,6 +144,31 @@ pause
 exit /b 0
 
 rem ===================================================================
+:gpukind
+rem Welches PyTorch? NVIDIA (oder keine passende Karte): CUDA, wie bisher.
+rem AMD Radeon RX 7000/9000 ohne NVIDIA: AMDs PyTorch mit ROCm, damit Whisper auf der Radeon laeuft.
+rem Die Liste der Karten folgt AMDs Windows-Unterstuetzung (RDNA3 gfx1100/1101, RDNA4 gfx1200/1201).
+set "TORCH=cuda"
+set "GPUNAME="
+where nvidia-smi >nul 2>&1 && exit /b 0
+for /f "usebackq delims=" %%G in (`powershell -NoProfile -Command "(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'Radeon.*(RX 9\d{3}|RX 7[789]\d{2}|AI PRO R9\d{3}|PRO W7[789]\d{2})' } | Select-Object -First 1).Name"`) do set "GPUNAME=%%G"
+if defined GPUNAME set "TORCH=rocm"
+exit /b 0
+
+:syncenv
+rem %1 = nightcut-Ordner. Python-Umgebung passend zur Grafikkarte einrichten.
+if "%TORCH%"=="rocm" goto :syncrocm
+uv sync || exit /b 1
+if exist "%~1\nightcut.cmd" del /q "%~1\nightcut.cmd" >nul 2>&1
+exit /b 0
+:syncrocm
+uv sync --python 3.12 --no-default-groups --group rocm || exit /b 1
+rem Ein normales "uv run" wuerde wieder CUDA-PyTorch holen. nightcut.cmd startet mit ROCm.
+> "%~1\nightcut.cmd" echo @echo off
+>> "%~1\nightcut.cmd" echo rem Angelegt von install.bat/update.bat fuer AMD Radeon: startet nightcut mit AMDs PyTorch ^(ROCm^).
+>> "%~1\nightcut.cmd" echo uv run --project "%%~dp0." --no-default-groups --group rocm nightcut %%*
+exit /b 0
+
 :version
 rem Version aus pyproject.toml lesen (Zeile: version = "x.y.z").
 set "%1=?"

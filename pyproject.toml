@@ -11,7 +11,6 @@ dependencies = [
     "requests>=2.31",
     "typer>=0.12",
     "rich>=13.7",
-    "torch>=2.7",
     "transformers>=4.46",
     "accelerate>=1.0",
     "pillow>=10.0",
@@ -23,14 +22,43 @@ nightcut = "nightcut.cli:app"
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 
+# PyTorch comes from one of two groups. `cuda` is the default: CUDA builds on Windows/Linux,
+# the normal build (Metal) on macOS. `rocm`: AMD's build for Radeon cards on Windows, so Whisper
+# runs on the Radeon; install.bat / update.bat pick it by themselves on such PCs.
+[dependency-groups]
+cuda = ["torch>=2.7"]
+rocm = [
+    "torch>=2.7 ; sys_platform == 'win32' and python_version == '3.12'",
+    # the ROCm runtime of AMD's torch build; listed here so uv takes it from AMD as well
+    "rocm[libraries] ; sys_platform == 'win32' and python_version == '3.12'",
+    "rocm-sdk-core ; sys_platform == 'win32' and python_version == '3.12'",
+    "rocm-sdk-libraries-custom ; sys_platform == 'win32' and python_version == '3.12'",
+]
+
+[tool.uv]
+default-groups = ["cuda"]
+conflicts = [[{ group = "cuda" }, { group = "rocm" }]]
+
 [tool.uv.sources]
 torch = [
-    { index = "pytorch-cu128", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cu128", group = "cuda", marker = "sys_platform != 'darwin'" },
+    { index = "rocm-windows", group = "rocm" },
 ]
+rocm = { index = "rocm-windows", group = "rocm" }
+rocm-sdk-core = { index = "rocm-windows", group = "rocm" }
+rocm-sdk-libraries-custom = { index = "rocm-windows", group = "rocm" }
 
 [[tool.uv.index]]
 name = "pytorch-cu128"
 url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+# AMD publishes its Windows builds as a plain list of files, not as a package index. They exist for
+# Python 3.12 only, so a Radeon PC gets a Python 3.12 environment.
+[[tool.uv.index]]
+name = "rocm-windows"
+url = "https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/"
+format = "flat"
 explicit = true
 
 [build-system]

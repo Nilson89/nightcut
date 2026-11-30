@@ -35,11 +35,15 @@ if errorlevel 1 (
     goto :fail
 )
 
+call :gpukind
+if "%TORCH%"=="rocm" goto :gpuamd
 where nvidia-smi >nul 2>&1
 if errorlevel 1 (
     echo.
-    echo  [WARNUNG] Keine NVIDIA-Grafikkarte bzw. kein NVIDIA-Treiber gefunden.
-    echo  nightcut braucht eine NVIDIA-GPU mit 16 GB VRAM und einen aktuellen Treiber.
+    echo  [WARNUNG] Keine NVIDIA-Grafikkarte bzw. kein NVIDIA-Treiber gefunden,
+    echo  und auch keine AMD Radeon RX 7000/9000.
+    echo  nightcut braucht eine NVIDIA-GPU mit 16 GB VRAM und einen aktuellen Treiber
+    echo  oder eine Radeon RX 7000/9000. Ohne laeuft vieles nur langsam auf der CPU.
     echo.
     pause
 ) else (
@@ -47,6 +51,12 @@ if errorlevel 1 (
     echo  Gefundene Grafikkarte:
     nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 )
+goto :gpudone
+:gpuamd
+echo.
+echo  Gefundene Grafikkarte: %GPUNAME%
+echo  nightcut nutzt die Radeon mit AMDs PyTorch ^(ROCm^).
+:gpudone
 
 rem --- 1. Programme -----------------------------------------------------
 echo.
@@ -97,9 +107,13 @@ if defined SHORTCUT (
 
 rem --- 3. Python-Umgebung -----------------------------------------------
 echo.
-echo  [3/5] Python-Umgebung einrichten (Python, PyTorch mit CUDA, ca. 5 GB) ...
+if "%TORCH%"=="rocm" (
+    echo  [3/5] Python-Umgebung einrichten ^(Python 3.12, PyTorch mit ROCm fuer AMD, ca. 6 GB^) ...
+) else (
+    echo  [3/5] Python-Umgebung einrichten ^(Python, PyTorch mit CUDA, ca. 5 GB^) ...
+)
 pushd "%TARGET%"
-uv sync || (popd & goto :fail)
+call :syncenv "%TARGET%" || (popd & goto :fail)
 popd
 
 rem --- 4. Ollama-Modelle --------------------------------------------------
@@ -118,7 +132,7 @@ rem --- 5. Test ----------------------------------------------------------
 echo.
 echo  [5/5] Kurzer Test ...
 pushd "%TARGET%"
-uv run nightcut profiles || (popd & goto :fail)
+uv run --no-sync nightcut profiles || (popd & goto :fail)
 popd
 
 echo.
@@ -128,7 +142,12 @@ echo   %TARGET%
 echo  =============================================
 echo.
 echo  So startest du deine erste Aufnahme (Eingabeaufforderung im Ordner oben):
-echo    uv run nightcut run "D:\Aufnahmen\session.mkv" --profile bf6
+if "%TORCH%"=="rocm" (
+    echo    nightcut run "D:\Aufnahmen\session.mkv" --profile bf6
+    echo  Mit AMD Radeon immer "nightcut ..." statt "uv run nightcut ..." verwenden.
+) else (
+    echo    uv run nightcut run "D:\Aufnahmen\session.mkv" --profile bf6
+)
 echo.
 echo  Das Whisper-Modell fuer die Transkription wird beim ersten Lauf geladen.
 echo  Anleitung: README.de.md im nightcut-Ordner.
@@ -137,6 +156,31 @@ pause
 exit /b 0
 
 rem ===================================================================
+:gpukind
+rem Welches PyTorch? NVIDIA (oder keine passende Karte): CUDA, wie bisher.
+rem AMD Radeon RX 7000/9000 ohne NVIDIA: AMDs PyTorch mit ROCm, damit Whisper auf der Radeon laeuft.
+rem Die Liste der Karten folgt AMDs Windows-Unterstuetzung (RDNA3 gfx1100/1101, RDNA4 gfx1200/1201).
+set "TORCH=cuda"
+set "GPUNAME="
+where nvidia-smi >nul 2>&1 && exit /b 0
+for /f "usebackq delims=" %%G in (`powershell -NoProfile -Command "(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'Radeon.*(RX 9\d{3}|RX 7[789]\d{2}|AI PRO R9\d{3}|PRO W7[789]\d{2})' } | Select-Object -First 1).Name"`) do set "GPUNAME=%%G"
+if defined GPUNAME set "TORCH=rocm"
+exit /b 0
+
+:syncenv
+rem %1 = nightcut-Ordner. Python-Umgebung passend zur Grafikkarte einrichten.
+if "%TORCH%"=="rocm" goto :syncrocm
+uv sync || exit /b 1
+if exist "%~1\nightcut.cmd" del /q "%~1\nightcut.cmd" >nul 2>&1
+exit /b 0
+:syncrocm
+uv sync --python 3.12 --no-default-groups --group rocm || exit /b 1
+rem Ein normales "uv run" wuerde wieder CUDA-PyTorch holen. nightcut.cmd startet mit ROCm.
+> "%~1\nightcut.cmd" echo @echo off
+>> "%~1\nightcut.cmd" echo rem Angelegt von install.bat/update.bat fuer AMD Radeon: startet nightcut mit AMDs PyTorch ^(ROCm^).
+>> "%~1\nightcut.cmd" echo uv run --project "%%~dp0." --no-default-groups --group rocm nightcut %%*
+exit /b 0
+
 :ensure
 rem %1 = Befehl, %2 = winget-ID, %3 = Anzeigename
 where %1 >nul 2>&1

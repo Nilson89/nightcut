@@ -85,3 +85,20 @@ def test_auto_encoder_skips_amf_without_driver(monkeypatch):
     monkeypatch.setattr(media, "nvidia_runtime_available", lambda: False)
     monkeypatch.setattr(media, "amd_runtime_available", lambda: False)
     assert resolve_encoder("auto") == "libx264"
+
+
+def test_amd_runtime_needs_a_working_test_encode(monkeypatch, tmp_path):
+    import subprocess
+
+    (tmp_path / "System32").mkdir()
+    (tmp_path / "System32" / "amfrt64.dll").write_bytes(b"")
+    monkeypatch.setattr(media.sys, "platform", "win32")
+    monkeypatch.setenv("SystemRoot", str(tmp_path))
+
+    def broken(cmd, **kw):
+        raise subprocess.CalledProcessError(1, cmd)
+    for run, expected in [(broken, False), (lambda cmd, **kw: None, True)]:
+        media.amd_runtime_available.cache_clear()
+        monkeypatch.setattr(media, "run", run)
+        assert media.amd_runtime_available() is expected
+    media.amd_runtime_available.cache_clear()

@@ -6,3 +6,4 @@ __pycache__/
 config/local.yaml
 layout_*.png
 config/known_tracks.yaml
+nightcut.cmd

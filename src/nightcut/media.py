@@ -171,11 +171,20 @@ def nvidia_runtime_available() -> bool:
 
 @cache
 def amd_runtime_available() -> bool:
-    """True when the AMD AMF runtime is installed (comes with the Radeon driver on Windows)."""
+    """True when AMD AMF can encode: its runtime is installed (comes with the Radeon driver on Windows)
+    and a short test encode works. The runtime can stay behind while no Radeon is usable (card taken
+    out, broken driver); then nightcut falls back to libx264 instead of failing at the first clip."""
     if sys.platform != "win32":
         return False
     system_root = os.environ.get("SystemRoot", r"C:\Windows")
-    return os.path.isfile(os.path.join(system_root, "System32", "amfrt64.dll"))
+    if not os.path.isfile(os.path.join(system_root, "System32", "amfrt64.dll")):
+        return False
+    try:
+        run(["ffmpeg", "-hide_banner", "-v", "error", "-f", "lavfi", "-i", "color=s=256x256:r=30:d=0.2",
+             "-c:v", "h264_amf", "-f", "null", "-"], capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return True
 
 
 def resolve_encoder(codec: str) -> str:
